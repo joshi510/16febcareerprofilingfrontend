@@ -8,11 +8,23 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Use requestIdleCallback or setTimeout to avoid blocking initial render
+    const initAuth = () => {
+      try {
     const storedUser = authService.getUser();
     if (storedUser && authService.isAuthenticated()) {
       setUser(storedUser);
     }
+      } catch (error) {
+        console.error('Auth initialization error:', error);
+      } finally {
     setLoading(false);
+      }
+    };
+
+    // Use setTimeout to defer auth check and allow initial render
+    const timer = setTimeout(initAuth, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const login = async (email, password) => {
@@ -21,8 +33,8 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const register = async (email, password, fullName, mobileNumber, education) => {
-    const data = await authService.register(email, password, fullName, mobileNumber, education);
+  const register = async (email, password, firstName, lastName, contactNumber, parentContactNumber, schoolInstituteName, currentEducation, stream, familyAnnualIncome) => {
+    const data = await authService.register(email, password, firstName, lastName, contactNumber, parentContactNumber, schoolInstituteName, currentEducation, stream, familyAnnualIncome);
     setUser(data.user);
     return data;
   };

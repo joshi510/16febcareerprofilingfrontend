@@ -13,9 +13,15 @@ if (shouldBeDark) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
+
+// Only use StrictMode in development to avoid double renders in production
+const AppWrapper = import.meta.env.DEV ? (
   <React.StrictMode>
     <App />
   </React.StrictMode>
+) : (
+  <App />
 );
+
+root.render(AppWrapper);
 

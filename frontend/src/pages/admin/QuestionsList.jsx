@@ -429,7 +429,7 @@ function QuestionsList() {
 
   const handleDownloadExcelTemplate = () => {
     try {
-      // Create sample data with all 5 sections - 70 questions total (14 per section)
+      // Create sample data with all 10 sections - 70 questions total (7 per section)
       const sampleData = [];
       
       // Section 1: Intelligence Test (Cognitive Reasoning) - 14 questions
@@ -450,7 +450,7 @@ function QuestionsList() {
         { question: 'I can think logically and make sound decisions quickly.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'Logical Reasoning' }
       ];
       section1Questions.forEach(q => {
-        sampleData.push({ ...q, section: 'Section 1: Intelligence Test (Cognitive Reasoning)', status: 'pending', source: 'ADMIN' });
+        sampleData.push({ ...q, section: 'Section 1: Intelligence Test (Cognitive Reasoning)', status: 'approved', source: 'ADMIN' });
       });
 
       // Section 2: Aptitude Test - 14 questions
@@ -471,7 +471,7 @@ function QuestionsList() {
         { question: 'I can solve problems by breaking them into smaller parts.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'Logical Aptitude' }
       ];
       section2Questions.forEach(q => {
-        sampleData.push({ ...q, section: 'Section 2: Aptitude Test', status: 'pending', source: 'ADMIN' });
+        sampleData.push({ ...q, section: 'Section 2: Aptitude Test', status: 'approved', source: 'ADMIN' });
       });
 
       // Section 3: Study Habits - 14 questions
@@ -492,7 +492,7 @@ function QuestionsList() {
         { question: 'I have effective strategies for exam preparation.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'Exam Preparedness' }
       ];
       section3Questions.forEach(q => {
-        sampleData.push({ ...q, section: 'Section 3: Study Habits', status: 'pending', source: 'ADMIN' });
+        sampleData.push({ ...q, section: 'Section 3: Study Habits', status: 'approved', source: 'ADMIN' });
       });
 
       // Section 4: Learning Style - 14 questions
@@ -513,28 +513,91 @@ function QuestionsList() {
         { question: 'I prefer group discussions over individual reading.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'Auditory' }
       ];
       section4Questions.forEach(q => {
-        sampleData.push({ ...q, section: 'Section 4: Learning Style', status: 'pending', source: 'ADMIN' });
+        sampleData.push({ ...q, section: 'Section 4: Learning Style', status: 'approved', source: 'ADMIN' });
       });
 
-      // Section 5: Career Interest (RIASEC) - 14 questions
+      // Section 5: Realistic - 7 questions
       const section5Questions = [
         { question: 'I enjoy working with tools and machinery.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
-        { question: 'I like to investigate and research new topics.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
-        { question: 'I enjoy creative activities like art, music, or writing.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
-        { question: 'I like helping and teaching others.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
-        { question: 'I enjoy leading and managing projects.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
-        { question: 'I prefer organized and structured work environments.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
         { question: 'I like working outdoors and with my hands.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
-        { question: 'I enjoy solving complex scientific problems.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
-        { question: 'I am drawn to artistic and creative expression.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
-        { question: 'I enjoy working with people and providing support.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
-        { question: 'I like persuading and influencing others.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
-        { question: 'I prefer following established procedures and routines.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
         { question: 'I enjoy building and fixing things.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
-        { question: 'I am interested in understanding how things work scientifically.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' }
+        { question: 'I prefer practical, hands-on work over theoretical work.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
+        { question: 'I enjoy working with mechanical equipment.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
+        { question: 'I like jobs that involve physical activity.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' },
+        { question: 'I am good at operating machinery and equipment.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'R' }
       ];
       section5Questions.forEach(q => {
-        sampleData.push({ ...q, section: 'Section 5: Career Interest (RIASEC)', status: 'pending', source: 'ADMIN' });
+        sampleData.push({ ...q, section: 'Section 5: Realistic', status: 'approved', source: 'ADMIN' });
+      });
+
+      // Section 6: Investigative - 7 questions
+      const section6Questions = [
+        { question: 'I like to investigate and research new topics.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I enjoy solving complex scientific problems.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I am interested in understanding how things work scientifically.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I enjoy analyzing data and conducting experiments.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I like to explore abstract ideas and theories.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I am curious about how things work and why they happen.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' },
+        { question: 'I enjoy reading scientific journals and research papers.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'I' }
+      ];
+      section6Questions.forEach(q => {
+        sampleData.push({ ...q, section: 'Section 6: Investigative', status: 'approved', source: 'ADMIN' });
+      });
+
+      // Section 7: Artistic - 7 questions
+      const section7Questions = [
+        { question: 'I enjoy creative activities like art, music, or writing.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I am drawn to artistic and creative expression.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I enjoy expressing myself through creative mediums.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I like to create original and innovative work.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I enjoy performing arts like acting, dancing, or music.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I appreciate beauty and aesthetics in my work.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' },
+        { question: 'I enjoy designing and creating visual content.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'A' }
+      ];
+      section7Questions.forEach(q => {
+        sampleData.push({ ...q, section: 'Section 7: Artistic', status: 'approved', source: 'ADMIN' });
+      });
+
+      // Section 8: Social - 7 questions
+      const section8Questions = [
+        { question: 'I like helping and teaching others.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I enjoy working with people and providing support.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I like to help people solve their problems.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I enjoy working in teams and collaborating with others.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I am good at understanding and empathizing with others.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I enjoy mentoring and guiding others.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' },
+        { question: 'I like to contribute to the well-being of others.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'S' }
+      ];
+      section8Questions.forEach(q => {
+        sampleData.push({ ...q, section: 'Section 8: Social', status: 'approved', source: 'ADMIN' });
+      });
+
+      // Section 9: Enterprising - 7 questions
+      const section9Questions = [
+        { question: 'I enjoy leading and managing projects.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I like persuading and influencing others.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I enjoy taking on leadership roles.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I like to start and run my own business or projects.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I enjoy sales and marketing activities.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I am good at negotiating and making deals.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' },
+        { question: 'I enjoy taking calculated risks in business.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'E' }
+      ];
+      section9Questions.forEach(q => {
+        sampleData.push({ ...q, section: 'Section 9: Enterprising', status: 'approved', source: 'ADMIN' });
+      });
+
+      // Section 10: Conventional - 7 questions
+      const section10Questions = [
+        { question: 'I prefer organized and structured work environments.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I prefer following established procedures and routines.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I enjoy working with data and numbers in an organized way.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I like to maintain accurate records and documentation.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I prefer clear instructions and well-defined tasks.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I enjoy administrative and clerical work.', type: 'LIKERT_SCALE', difficulty: 'Easy', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' },
+        { question: 'I like to work in a systematic and methodical way.', type: 'LIKERT_SCALE', difficulty: 'Medium', options: 'Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree', correct_answer: '', category: 'C' }
+      ];
+      section10Questions.forEach(q => {
+        sampleData.push({ ...q, section: 'Section 10: Conventional', status: 'approved', source: 'ADMIN' });
       });
 
       // Create workbook
@@ -563,14 +626,14 @@ function QuestionsList() {
       // Create instructions sheet
       const instructions = [
         { Column: 'question', Description: 'The question text (REQUIRED)', Example: 'What is the capital of France?' },
-        { Column: 'section', Description: 'Section name (REQUIRED). Use exact section name from: Section 1: Intelligence Test (Cognitive Reasoning), Section 2: Aptitude Test, Section 3: Study Habits, Section 4: Learning Style, Section 5: Career Interest (RIASEC)', Example: 'Section 1: Intelligence Test (Cognitive Reasoning)' },
+        { Column: 'section', Description: 'Section name (REQUIRED). Use exact section name from: Section 1: Intelligence Test (Cognitive Reasoning), Section 2: Aptitude Test, Section 3: Study Habits, Section 4: Learning Style, Section 5: Realistic, Section 6: Investigative, Section 7: Artistic, Section 8: Social, Section 9: Enterprising, Section 10: Conventional', Example: 'Section 1: Intelligence Test (Cognitive Reasoning)' },
         { Column: 'type', Description: 'Question type (REQUIRED): MULTIPLE_CHOICE or LIKERT_SCALE', Example: 'MULTIPLE_CHOICE' },
         { Column: 'difficulty', Description: 'Difficulty level (Optional): Easy, Medium, or Hard. Default: Medium', Example: 'Medium' },
-        { Column: 'status', Description: 'Status (Optional): pending, approved, rejected, or inactive. Default: pending', Example: 'pending' },
+        { Column: 'status', Description: 'Status (Optional): pending, approved, rejected, or inactive. Default: approved', Example: 'approved' },
         { Column: 'source', Description: 'Source (Optional): ADMIN or AI. Default: ADMIN', Example: 'ADMIN' },
         { Column: 'options', Description: 'Options separated by | (pipe) (REQUIRED for MULTIPLE_CHOICE). For MULTIPLE_CHOICE: "A) Option 1|B) Option 2|C) Option 3|D) Option 4". For LIKERT_SCALE: "Strongly Disagree|Disagree|Neutral|Agree|Strongly Agree"', Example: 'A) London|B) Berlin|C) Paris|D) Madrid' },
         { Column: 'correct_answer', Description: 'Correct answer (REQUIRED for MULTIPLE_CHOICE: A, B, C, or D). Leave empty for LIKERT_SCALE', Example: 'C' },
-        { Column: 'category', Description: 'Question category (OPTIONAL). For Section 5 (RIASEC), use: R, I, A, S, E, or C. For other sections, any category name', Example: 'Geography' }
+        { Column: 'category', Description: 'Question category (OPTIONAL). For Sections 5-10 (RIASEC), use the corresponding code: Section 5=R, Section 6=I, Section 7=A, Section 8=S, Section 9=E, Section 10=C. For other sections, any category name', Example: 'Geography' }
       ];
       
       const wsInstructions = XLSX.utils.json_to_sheet(instructions);

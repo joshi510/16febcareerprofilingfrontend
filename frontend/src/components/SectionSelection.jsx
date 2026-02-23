@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { testAPI } from '../services/api';
+import Footer from './Footer';
 
 function SectionSelection({ onStartSection, attemptId, onStartTest, canAttemptTest = true }) {
   const [sections, setSections] = useState([]);
@@ -160,6 +161,7 @@ function SectionSelection({ onStartSection, attemptId, onStartTest, canAttemptTe
   }
 
   return (
+    <>
     <div className="max-w-6xl mx-auto">
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">
@@ -182,8 +184,8 @@ function SectionSelection({ onStartSection, attemptId, onStartTest, canAttemptTe
           const isCompleted = section.status === 'completed' || section.status === 'COMPLETED';
           const isInProgress = section.status === 'IN_PROGRESS' || section.status === 'available';
           
-          // Show ALL 5 sections - sections 2-5 will be locked/disabled until previous is completed
-          // Do NOT hide sections - show them all but lock sections 2-5
+          // Show ALL 10 sections - sections 2-10 will be locked/disabled until previous is completed
+          // Do NOT hide sections - show them all but lock sections 2-10
 
           return (
             <motion.div
@@ -297,6 +299,12 @@ function SectionSelection({ onStartSection, attemptId, onStartTest, canAttemptTe
         })}
       </div>
     </div>
+
+    {/* Footer - Full width with spacing */}
+    <div className="mt-12">
+      <Footer />
+    </div>
+    </>
   );
 }
 

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import Footer from '../Footer';
 
 const sidebarItems = [
   { path: '/admin', label: 'Dashboard', icon: 'dashboard' },
@@ -215,15 +216,15 @@ function AdminLayout({ children }) {
                   exit={{ opacity: 0, x: -10 }}
                   className="flex items-center gap-3"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                    <span className="text-white font-bold text-sm">CP</span>
-                  </div>
-                  <div>
-                    <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                      Career Profiling
-                    </h1>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Admin Panel</p>
-                  </div>
+                  <img 
+                    src="/images/tops-logo.png" 
+                    alt="TOPS TECHNOLOGIES Logo" 
+                    className="h-10 w-auto max-w-[180px]"
+                    style={{ objectFit: 'contain' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
                 </motion.div>
               ) : (
                 <motion.div
@@ -231,9 +232,23 @@ function AdminLayout({ children }) {
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
-                  className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto"
+                  className="flex items-center justify-center mx-auto"
                 >
+                  <img 
+                    src="/images/tops-logo.png" 
+                    alt="TOPS TECHNOLOGIES Logo" 
+                    className="h-8 w-auto max-w-[120px]"
+                    style={{ objectFit: 'contain' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      if (e.target.nextSibling) {
+                        e.target.nextSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div style={{ display: 'none' }} className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
                   <span className="text-white font-bold text-sm">CP</span>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -291,43 +306,6 @@ function AdminLayout({ children }) {
               );
             })}
           </nav>
-
-          {/* Footer */}
-          <div className="px-3 py-4 border-t border-slate-200 dark:border-slate-700">
-            <AnimatePresence mode="wait">
-              {sidebarOpen ? (
-                <motion.div
-                  key="footer-expanded"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-700/50"
-                >
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
-                    {user?.full_name?.charAt(0).toUpperCase() || 'A'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {user?.full_name || 'Admin'}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Administrator</p>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="footer-collapsed"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex justify-center"
-                >
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-semibold">
-                    {user?.full_name?.charAt(0).toUpperCase() || 'A'}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
       </motion.aside>
 
@@ -425,6 +403,8 @@ function AdminLayout({ children }) {
         <main className="p-3 sm:p-4 lg:p-6 max-w-7xl mx-auto">
           {children}
         </main>
+
+        <Footer />
       </div>
 
       {/* Click outside to close dropdown */}

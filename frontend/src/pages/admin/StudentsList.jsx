@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { adminAPI } from '../../services/api';
+import { useStudents, useAllowRetake } from '../../hooks/useAdminAPI';
 import AdminLayout from '../../components/admin/AdminLayout';
 import Error from '../../components/Error';
 import ConfirmModal from '../../components/admin/ConfirmModal';
@@ -76,76 +76,44 @@ function StudentsList() {
   const scrollContainerRef = useRef(null);
   const [focusedRowIndex, setFocusedRowIndex] = useState(-1);
   
-  // Data state
-  const [students, setStudents] = useState([]);
-  const [pagination, setPagination] = useState({
-    total_records: 0,
-    total_pages: 0,
-    current_page: 1,
-    limit: 10
-  });
-  
   // UI state
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [readinessFilter, setReadinessFilter] = useState('all');
   const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
   const [infiniteScroll, setInfiniteScroll] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
 
-  // Load students with pagination and filters
-  const loadStudents = useCallback(async (page = 1, append = false) => {
-    try {
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
-      setError('');
-      
-      const response = await adminAPI.getStudents(page, pageSize, {
-        search: searchQuery,
-        status: statusFilter,
-        readiness: readinessFilter
-      });
-      
-      // Handle both old format (array) and new format (object with students array)
-      const studentsList = Array.isArray(response) ? response : (response?.students || []);
-      const paginationData = response?.pagination || {
-        total_records: Array.isArray(response) ? response.length : studentsList.length,
-        total_pages: 1,
-        current_page: page,
-        limit: pageSize
-      };
-      
-      if (append) {
-        setStudents(prev => [...(prev || []), ...studentsList]);
-      } else {
-        setStudents(studentsList);
-      }
-      
-      setPagination(paginationData);
-    } catch (err) {
-      setError(err.message || 'Failed to load students');
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, [pageSize, searchQuery, statusFilter, readinessFilter]);
+  // React Query hook for students
+  const { 
+    data: studentsResponse, 
+    isLoading: loading, 
+    error: queryError,
+    refetch: refetchStudents
+  } = useStudents(currentPage, pageSize, {
+    search: searchQuery,
+    status: statusFilter,
+    readiness: readinessFilter
+  });
 
-  // Initial load and reload when filters change
-  useEffect(() => {
-    loadStudents(1);
-  }, [loadStudents]);
+  const allowRetakeMutation = useAllowRetake();
+
+  // Extract data from response
+  const students = studentsResponse?.students || (Array.isArray(studentsResponse) ? studentsResponse : []);
+  const pagination = studentsResponse?.pagination || {
+    total_records: Array.isArray(studentsResponse) ? studentsResponse.length : students.length,
+    total_pages: 1,
+    current_page: currentPage,
+    limit: pageSize
+  };
+  const error = queryError?.message || '';
 
   // Infinite scroll handler
   const handleScroll = useCallback(() => {
-    if (!infiniteScroll || loadingMore || loading) return;
+    if (!infiniteScroll || loading) return;
     
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -154,9 +122,9 @@ function StudentsList() {
     const isNearBottom = scrollTop + clientHeight >= scrollHeight - 100;
     
     if (isNearBottom && pagination.current_page < pagination.total_pages) {
-      loadStudents(pagination.current_page + 1, true);
+      setCurrentPage(pagination.current_page + 1);
     }
-  }, [infiniteScroll, loadingMore, loading, pagination, loadStudents]);
+  }, [infiniteScroll, loading, pagination]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -174,7 +142,8 @@ function StudentsList() {
         return;
       }
 
-      const filtered = getFilteredStudents();
+      // Use students array directly (already filtered by backend)
+      const filtered = students || [];
       
       switch (e.key) {
         case 'ArrowDown':
@@ -207,11 +176,11 @@ function StudentsList() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedRowIndex, pagination]);
+  }, [focusedRowIndex, pagination, students]);
 
   const handleViewResult = (student) => {
     // Handle both student object and studentId for backward compatibility
-    const studentData = typeof student === 'object' ? student : filteredStudents.find(s => s.id === student);
+    const studentData = typeof student === 'object' ? student : students.find(s => s.id === student);
     
     if (!studentData) {
       setToast({
@@ -317,7 +286,7 @@ function StudentsList() {
     if (!selectedStudent) return;
 
     try {
-      await adminAPI.allowRetake(selectedStudent.id);
+      await allowRetakeMutation.mutateAsync(selectedStudent.id);
       setToast({
         visible: true,
         message: `Test retake enabled for ${selectedStudent.full_name}`,
@@ -325,7 +294,7 @@ function StudentsList() {
       });
       setShowConfirmModal(false);
       setSelectedStudent(null);
-      loadStudents(pagination.current_page);
+      // React Query will automatically refetch students
     } catch (err) {
       setToast({
         visible: true,
@@ -336,18 +305,18 @@ function StudentsList() {
   };
 
   // Students are already filtered by backend, no need for client-side filtering
-  const filteredStudents = students || [];
+  // Use students directly from React Query
 
   const handlePageChange = (page) => {
     if (page < 1 || page > pagination.total_pages) return;
-    loadStudents(page);
+    setCurrentPage(page);
     setFocusedRowIndex(-1);
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handlePageSizeChange = (newSize) => {
     setPageSize(newSize);
-    setPagination(prev => ({ ...prev, current_page: 1 }));
+    setCurrentPage(1);
   };
 
   const getReadinessBadge = (status) => {
@@ -441,7 +410,7 @@ function StudentsList() {
   if (error && students.length === 0) {
     return (
       <AdminLayout>
-        <Error message={error} onRetry={() => loadStudents(1)} />
+        <Error message={error} onRetry={() => refetchStudents()} />
       </AdminLayout>
     );
   }
@@ -466,8 +435,7 @@ function StudentsList() {
                 onChange={(e) => {
                   setInfiniteScroll(e.target.checked);
                   if (e.target.checked) {
-                    setPagination(prev => ({ ...prev, current_page: 1 }));
-                    loadStudents(1);
+                    setCurrentPage(1);
                   }
                 }}
                 className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
@@ -475,7 +443,7 @@ function StudentsList() {
               <span className="text-sm text-slate-700 dark:text-slate-300">Infinite Scroll</span>
             </label>
             <motion.button
-              onClick={() => loadStudents(pagination.current_page)}
+              onClick={() => refetchStudents()}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               whileTap={{ scale: 0.95 }}
             >
@@ -564,7 +532,7 @@ function StudentsList() {
                   {loading && !infiniteScroll ? (
                     // Skeleton loaders
                     Array.from({ length: pageSize }).map((_, i) => <SkeletonRow key={i} />)
-                  ) : filteredStudents.length === 0 ? (
+                  ) : students.length === 0 ? (
                     <tr>
                       <td colSpan="6" className="px-6 py-12 text-center">
                         <div className="flex flex-col items-center gap-2">
@@ -576,7 +544,7 @@ function StudentsList() {
                       </td>
                     </tr>
                   ) : (
-                    filteredStudents.map((student, index) => (
+                    students.map((student, index) => (
                       <motion.tr
                         key={student.id}
                         initial={{ opacity: 0, y: 10 }}
@@ -653,9 +621,6 @@ function StudentsList() {
                     ))
                   )}
                 </AnimatePresence>
-                {loadingMore && (
-                  Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={`loading-${i}`} />)
-                )}
               </tbody>
             </table>
           </div>
@@ -672,7 +637,7 @@ function StudentsList() {
                   </div>
                 ))}
               </div>
-            ) : filteredStudents.length === 0 ? (
+                  ) : students.length === 0 ? (
               <div className="px-4 py-12 text-center">
                 <div className="flex flex-col items-center gap-2">
                   <p className="text-slate-500 dark:text-slate-400">No students found</p>
@@ -682,7 +647,7 @@ function StudentsList() {
                 </div>
               </div>
             ) : (
-              filteredStudents.map((student, index) => (
+                    students.map((student, index) => (
                 <motion.div
                   key={student.id}
                   initial={{ opacity: 0, y: 10 }}
@@ -813,14 +778,14 @@ function StudentsList() {
           )}
 
           {/* Infinite Scroll Loading Indicator */}
-          {infiniteScroll && loadingMore && (
+          {infiniteScroll && loading && (
             <div className="px-4 lg:px-6 py-4 bg-slate-50 dark:bg-slate-700/30 border-t border-slate-200 dark:border-slate-700 text-center">
               <p className="text-sm text-slate-600 dark:text-slate-400">Loading more students...</p>
             </div>
           )}
 
           {/* Infinite Scroll End Indicator */}
-          {infiniteScroll && !loadingMore && pagination.current_page >= pagination.total_pages && students.length > 0 && (
+          {infiniteScroll && !loading && pagination.current_page >= pagination.total_pages && students.length > 0 && (
             <div className="px-4 lg:px-6 py-4 bg-slate-50 dark:bg-slate-700/30 border-t border-slate-200 dark:border-slate-700 text-center">
               <p className="text-sm text-slate-600 dark:text-slate-400">All students loaded ({pagination.total_records} total)</p>
             </div>

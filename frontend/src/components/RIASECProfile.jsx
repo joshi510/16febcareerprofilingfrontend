@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { CheckCircle2, Brain, FlaskConical, Lightbulb, Rocket, Wrench, Palette, Users, Megaphone, Folder, Sparkles } from 'lucide-react';
 
 function RIASECProfile({ riasecReport }) {
   if (!riasecReport || !riasecReport.riasecProfile) {
@@ -56,14 +57,14 @@ function RIASECProfile({ riasecReport }) {
 
   const getTraitIcon = (code) => {
     const icons = {
-      R: '🔧',
-      I: '🔬',
-      A: '🎨',
-      S: '👥',
-      E: '📢',
-      C: '📁'
+      R: Wrench,
+      I: FlaskConical,
+      A: Palette,
+      S: Users,
+      E: Megaphone,
+      C: Folder
     };
-    return icons[code] || '📊';
+    return icons[code] || Sparkles;
   };
 
   const riskColors = getRiskColor(decisionRisk?.level || 'Moderate Risk');
@@ -98,7 +99,7 @@ function RIASECProfile({ riasecReport }) {
           className={`${riskColors.bg} ${riskColors.border} border rounded-xl p-6`}
         >
           <div className="flex items-center gap-3 mb-4">
-            <span className={`text-2xl`}>✓</span>
+            <CheckCircle2 className="w-6 h-6 text-slate-700 dark:text-slate-300 flex-shrink-0" />
             <div>
               <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                 DECISION RISK
@@ -107,6 +108,13 @@ function RIASECProfile({ riasecReport }) {
                 Profile Consistency Check.
               </p>
             </div>
+          </div>
+          
+          {/* Decision Risk Disclaimer */}
+          <div className="mb-3 -mt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-400 italic">
+              Important: Decision Risk is a score dispersion indicator and does not represent psychological evaluation or diagnostic assessment.
+            </p>
           </div>
           
           <div className="mb-4">
@@ -127,12 +135,6 @@ function RIASECProfile({ riasecReport }) {
               </span>
             </div>
           </div>
-
-          {decisionRisk?.insight && (
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              {decisionRisk.insight}
-            </p>
-          )}
         </motion.div>
 
         {/* Top Qualities */}
@@ -143,7 +145,7 @@ function RIASECProfile({ riasecReport }) {
           className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6"
         >
           <div className="flex items-center gap-3 mb-4">
-            <span className="text-2xl">🧠</span>
+            <Brain className="w-6 h-6 text-slate-700 dark:text-slate-300 flex-shrink-0" />
             <div>
               <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                 TOP QUALITIES
@@ -157,10 +159,11 @@ function RIASECProfile({ riasecReport }) {
           {topQualities && topQualities.length > 0 ? (
             <ul className="space-y-3">
               {topQualities.map((quality, index) => {
-                const icons = ['🔬', '💡', '🚀'];
+                const icons = [FlaskConical, Lightbulb, Rocket];
+                const IconComponent = icons[index] || Sparkles;
                 return (
                   <li key={index} className="flex items-center gap-3">
-                    <span className="text-2xl">{icons[index] || '✨'}</span>
+                    <IconComponent className="w-5 h-5 text-slate-600 dark:text-slate-400 flex-shrink-0" />
                     <span className="text-slate-700 dark:text-slate-300 font-medium">
                       {quality}
                     </span>
@@ -182,11 +185,12 @@ function RIASECProfile({ riasecReport }) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
+          className="w-full"
         >
           <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4">
             TOP TRAITS
           </h3>
-          <div className="flex flex-wrap gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
             {topTraits.map((trait, index) => {
               const colors = getTraitColor(trait.code);
               return (
@@ -195,10 +199,10 @@ function RIASECProfile({ riasecReport }) {
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.5 + index * 0.1 }}
-                  className={`${colors.bg} ${colors.border} border rounded-full px-6 py-3 flex items-center gap-3`}
+                  className={`${colors.bg} ${colors.border} border rounded-full px-6 py-3 flex items-center gap-3 w-full`}
                 >
-                  <span className="text-2xl">{getTraitIcon(trait.code)}</span>
-                  <div>
+                  {React.createElement(getTraitIcon(trait.code), { className: "w-5 h-5 text-slate-700 dark:text-slate-300 flex-shrink-0" })}
+                  <div className="flex-1">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">
                       {trait.label}
                     </div>

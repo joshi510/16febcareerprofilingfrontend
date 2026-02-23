@@ -54,7 +54,11 @@ class AuthService {
     return data;
   }
 
-  async register(email, password, fullName, mobileNumber, education) {
+  async register(email, password, firstName, lastName, contactNumber, parentContactNumber, schoolInstituteName, currentEducation, stream, familyAnnualIncome) {
+    // Clean phone numbers to only digits
+    const contactDigits = contactNumber.replace(/\D/g, '');
+    const parentContactDigits = parentContactNumber.replace(/\D/g, '');
+    
     const response = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: {
@@ -63,9 +67,14 @@ class AuthService {
       body: JSON.stringify({
         email,
         password,
-        full_name: fullName,
-        mobile_number: mobileNumber,
-        education: education
+        first_name: firstName,
+        last_name: lastName,
+        contact_number: contactDigits,
+        parent_contact_number: parentContactDigits,
+        school_institute_name: schoolInstituteName,
+        current_education: currentEducation,
+        stream: stream,
+        family_annual_income: familyAnnualIncome
       })
     });
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { adminAPI, testAPI, counsellorAPI } from '../../services/api';
+import { useStudentResultFull, useStudentTestAttempts, useAddCounsellorNote } from '../../hooks/useAdminAPI';
 import AdminLayout from '../../components/admin/AdminLayout';
 import Loading from '../../components/Loading';
 import Error from '../../components/Error';
@@ -48,200 +49,126 @@ const IconClock = ({ className }) => (
 function AdminStudentResult() {
   const { studentId: rawStudentId, resultId: rawResultId } = useParams();
   const navigate = useNavigate();
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [noteText, setNoteText] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
-  const [testAttempts, setTestAttempts] = useState([]);
-  const [loadingAttempts, setLoadingAttempts] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const pdfRef = useRef(null);
-  const [interpretation, setInterpretation] = useState(null);
   const [riasecReport, setRiasecReport] = useState(null);
   const [loadingRIASEC, setLoadingRIASEC] = useState(false);
   const [riasecError, setRiasecError] = useState(null);
-  const [counsellorNote, setCounsellorNote] = useState(null);
 
+  // Clean and parse IDs
+  const cleanStudentIdString = rawStudentId ? String(rawStudentId).trim().split(':')[0].split('/')[0].split(' ')[0] : null;
+  const cleanResultIdString = rawResultId ? String(rawResultId).trim().split(':')[0].split('/')[0].split(' ')[0] : null;
+  const parsedStudentId = cleanStudentIdString ? parseInt(cleanStudentIdString, 10) : null;
+  const parsedResultId = cleanResultIdString ? parseInt(cleanResultIdString, 10) : null;
+  const finalStudentId = parsedStudentId && !isNaN(parsedStudentId) ? parsedStudentId : null;
+  const finalResultId = parsedResultId && !isNaN(parsedResultId) ? parsedResultId : null;
+
+  // React Query hooks
+  const { 
+    data: resultData, 
+    isLoading: loading, 
+    error: queryError,
+    refetch: refetchResult
+  } = useStudentResultFull(finalStudentId, finalResultId, {
+    enabled: !!(finalStudentId && finalResultId)
+  });
+
+  const { 
+    data: attemptsData, 
+    isLoading: loadingAttempts 
+  } = useStudentTestAttempts(finalStudentId, {
+    enabled: !!finalStudentId
+  });
+
+  const addNoteMutation = useAddCounsellorNote();
+
+  // Transform result data
+  const result = resultData || null;
+  const interpretation = result ? {
+    overall_percentage: result.overall_percentage,
+    interpretation_text: result.interpretation_text,
+    strengths: result.strengths,
+    areas_for_improvement: result.areas_for_improvement,
+    readiness_status: result.readiness_status,
+    readiness_explanation: result.readiness_explanation,
+    risk_level: result.risk_level,
+    risk_explanation: result.risk_explanation,
+    risk_explanation_human: result.risk_explanation_human,
+    career_confidence_level: result.career_confidence_level,
+    career_confidence_explanation: result.career_confidence_explanation,
+    do_now_actions: result.do_now_actions,
+    do_later_actions: result.do_later_actions,
+    counsellor_summary: result.counsellor_summary
+  } : null;
+
+  const testAttempts = attemptsData?.attempts || [];
+  const counsellorNote = result?.counsellor_notes && result.counsellor_notes.length > 0 
+    ? result.counsellor_notes[0] 
+    : null;
+
+  // Store IDs in sessionStorage for refresh handling
   useEffect(() => {
-    // Check if we're already on a result page - if so, use the stored IDs if URL params are missing
+    if (finalStudentId && finalResultId) {
+      sessionStorage.setItem('currentAdminStudentId', finalStudentId.toString());
+      sessionStorage.setItem('currentAdminResultId', finalResultId.toString());
+    }
+  }, [finalStudentId, finalResultId]);
+
+  // Handle URL restoration on mount
+  useEffect(() => {
     const currentPath = window.location.pathname;
     const isOnResultPage = currentPath.includes('/admin/students/') && currentPath.includes('/result/');
     
     if (isOnResultPage && (!rawStudentId || !rawResultId)) {
-      // If URL params are missing but we're on result page, try to restore from sessionStorage
       const storedStudentId = sessionStorage.getItem('currentAdminStudentId');
       const storedResultId = sessionStorage.getItem('currentAdminResultId');
       
       if (storedStudentId && storedResultId) {
-        console.log('🔵 Restoring from sessionStorage - StudentId:', storedStudentId, 'ResultId:', storedResultId);
         navigate(`/admin/students/${storedStudentId}/result/${storedResultId}`, { replace: true });
-        return;
       }
     }
-    
-    if (rawStudentId && rawResultId) {
-      loadResult();
-    }
-    
-    // Cleanup: remove sessionStorage when component unmounts
-    return () => {
-      // Only clear if we're navigating away from this specific result
-      const currentPathOnUnmount = window.location.pathname;
-      if (!currentPathOnUnmount.includes('/admin/students/') || !currentPathOnUnmount.includes('/result/')) {
-        sessionStorage.removeItem('currentAdminStudentId');
-        sessionStorage.removeItem('currentAdminResultId');
-      }
-    };
   }, [rawStudentId, rawResultId, navigate]);
 
-  const loadResult = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      
-      // Validate both studentId and resultId are present
-      if (!rawStudentId || !rawResultId) {
-        setError('Missing student ID or result ID');
-        return;
-      }
-      
-      // Clean both IDs - remove any colons, slashes, or invalid characters
-      // This fixes the bug where resultId might contain ":1" from URL
-      const cleanStudentIdString = String(rawStudentId).trim().split(':')[0].split('/')[0].split(' ')[0];
-      const cleanResultIdString = String(rawResultId).trim().split(':')[0].split('/')[0].split(' ')[0];
-      
-      const parsedStudentId = parseInt(cleanStudentIdString, 10);
-      const parsedResultId = parseInt(cleanResultIdString, 10);
-      
-      if (isNaN(parsedStudentId) || isNaN(parsedResultId)) {
-        setError('Invalid student ID or result ID');
-        return;
-      }
-      
-      // Ensure both are valid numbers before API call
-      const finalStudentId = Number(parsedStudentId);
-      const finalResultId = Number(parsedResultId);
-      
-      if (isNaN(finalStudentId) || isNaN(finalResultId)) {
-        setError('Invalid student ID or result ID format');
-        return;
-      }
-      
-      console.log('🔵 API call - StudentId:', finalStudentId, 'ResultId:', finalResultId);
-      
-      // Store the current studentId and resultId in sessionStorage to prevent unwanted redirects on refresh
-      sessionStorage.setItem('currentAdminStudentId', finalStudentId.toString());
-      sessionStorage.setItem('currentAdminResultId', finalResultId.toString());
-      
-      // Load both interpretation and result data in parallel
-      const [interpretationData, data] = await Promise.all([
-        testAPI.getInterpretation(finalResultId),
-        adminAPI.getStudentResult(finalStudentId, finalResultId)
-      ]);
-      
-      // Validate overall_percentage
-      if (!interpretationData || typeof interpretationData.overall_percentage !== 'number') {
-        throw new Error('Invalid interpretation data: missing overall_percentage');
-      }
-      
-      if (interpretationData.overall_percentage < 0 || interpretationData.overall_percentage > 100) {
-        throw new Error(`Invalid score value: ${interpretationData.overall_percentage}. Must be between 0-100.`);
-      }
-      
-      setInterpretation(interpretationData);
-      setResult(data);
-      setLoading(false); // Show page after both are loaded
-      
-      // Set initial note text if there are existing notes
-      if (data.counsellor_notes && data.counsellor_notes.length > 0) {
-        setNoteText(data.counsellor_notes[0].notes);
-        setCounsellorNote({
-          notes: data.counsellor_notes[0].notes,
-          counsellor_name: data.counsellor_notes[0].counsellor_name || 'Admin',
-          created_at: data.counsellor_notes[0].created_at,
-          updated_at: data.counsellor_notes[0].updated_at
-        });
-      }
-      
-      // Load test attempts for timeline (if available)
-      loadTestAttempts(finalStudentId);
-      
-      // Load RIASEC report and counsellor note in parallel (non-blocking)
-      Promise.all([
-        // Load RIASEC report in background
-        (async () => {
-          try {
-            setLoadingRIASEC(true);
-            setRiasecError(null);
-            console.log('🔵 Loading RIASEC report for attempt:', finalResultId);
-            const riasecData = await testAPI.getRIASECReport(finalResultId);
-            console.log('🔵 RIASEC report data received:', riasecData);
-            if (riasecData && riasecData.report) {
-              console.log('✅ Setting RIASEC report:', riasecData.report);
-              setRiasecReport(riasecData.report);
-            } else if (riasecData && riasecData.scores) {
-              console.warn('⚠️ RIASEC scores available but report generation failed:', riasecData);
-              setRiasecReport(null);
-            } else {
-              console.warn('⚠️ RIASEC report data structure invalid:', riasecData);
-              setRiasecReport(null);
-            }
-          } catch (e) {
-            console.error('❌ RIASEC report error:', e);
-            setRiasecError(e.message || 'Failed to load RIASEC report');
-            setRiasecReport(null);
-          } finally {
-            setLoadingRIASEC(false);
-          }
-        })(),
-        // Load counsellor note in background (if not already loaded from admin API)
-        (async () => {
-          try {
-            if (!counsellorNote) {
-              const note = await counsellorAPI.getNote(finalResultId);
-              setCounsellorNote(note);
-              if (note) {
-                setNoteText(note.notes);
-              }
-            }
-          } catch (e) {
-            // Ignore errors, note might not exist
-            setCounsellorNote(null);
-          }
-        })()
-      ]).catch(err => {
-        console.error('Error loading additional data:', err);
-      });
-    } catch (err) {
-      setError(err.message || 'Failed to load student result');
-    } finally {
-      setLoading(false);
+  // Set initial note text when counsellor note is available
+  useEffect(() => {
+    if (counsellorNote) {
+      setNoteText(counsellorNote.notes || '');
     }
-  };
+  }, [counsellorNote]);
 
-  const loadTestAttempts = async (studentId) => {
-    try {
-      setLoadingAttempts(true);
-      // Get student data which includes test attempts info
-      const studentsData = await adminAPI.getStudents(1, 100);
-      const student = studentsData.students?.find(s => s.id === studentId);
-      if (student && student.test_attempts) {
-        // Filter completed attempts and sort by date
-        const attempts = student.test_attempts
-          .filter(attempt => attempt.status === 'COMPLETED')
-          .sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at));
-        setTestAttempts(attempts);
+  // Load RIASEC report from result data or fetch separately
+  useEffect(() => {
+    if (result?.riasec_report) {
+      const riasecData = result.riasec_report;
+      if (riasecData.report) {
+        setRiasecReport(riasecData.report);
+      } else if (riasecData.scores) {
+        setRiasecReport(null);
       }
-    } catch (err) {
-      console.error('Failed to load test attempts:', err);
-      // Don't show error, just don't display timeline
-      setTestAttempts([]);
-    } finally {
-      setLoadingAttempts(false);
+    } else if (finalResultId) {
+      // Fetch RIASEC report if not in result
+      (async () => {
+        try {
+          setLoadingRIASEC(true);
+          setRiasecError(null);
+          const riasecData = await testAPI.getRIASECReport(finalResultId);
+          if (riasecData && riasecData.report) {
+            setRiasecReport(riasecData.report);
+          } else {
+            setRiasecReport(null);
+          }
+        } catch (e) {
+          console.error('❌ RIASEC report error:', e);
+          setRiasecError(e.message || 'Failed to load RIASEC report');
+          setRiasecReport(null);
+        } finally {
+          setLoadingRIASEC(false);
+        }
+      })();
     }
-  };
+  }, [result, finalResultId]);
 
   const handleSaveNote = async () => {
     if (!noteText.trim()) {
@@ -253,41 +180,33 @@ function AdminStudentResult() {
       return;
     }
 
+    if (!finalStudentId || !result?.test_attempt_id) {
+      setToast({
+        visible: true,
+        message: 'Invalid student ID or test attempt ID',
+        type: 'error'
+      });
+      return;
+    }
+
     try {
-      setSavingNote(true);
-      // Clean studentId from params before using
-      const cleanStudentId = String(rawStudentId || '').trim().split(':')[0].split('/')[0];
-      const parsedStudentIdForNote = parseInt(cleanStudentId, 10);
-      
-      if (isNaN(parsedStudentIdForNote)) {
-        setToast({
-          visible: true,
-          message: 'Invalid student ID',
-          type: 'error'
-        });
-        return;
-      }
-      
-      await adminAPI.addCounsellorNote(
-        parsedStudentIdForNote,
-        result.test_attempt_id,
-        noteText.trim()
-      );
+      await addNoteMutation.mutateAsync({
+        studentId: finalStudentId,
+        testAttemptId: result.test_attempt_id,
+        notes: noteText.trim()
+      });
       setToast({
         visible: true,
         message: 'Counsellor note saved successfully',
         type: 'success'
       });
-      // Reload result to get updated notes
-      loadResult();
+      // React Query will automatically refetch the result
     } catch (err) {
       setToast({
         visible: true,
         message: `Failed to save note: ${err.message}`,
         type: 'error'
       });
-    } finally {
-      setSavingNote(false);
     }
   };
 
@@ -317,10 +236,10 @@ function AdminStudentResult() {
     );
   }
 
-  if (error && !result) {
+  if (queryError && !result) {
     return (
       <AdminLayout>
-        <Error message={error} onRetry={loadResult} />
+        <Error message={queryError.message || 'Failed to load student result'} onRetry={() => refetchResult()} />
       </AdminLayout>
     );
   }
@@ -405,6 +324,12 @@ function AdminStudentResult() {
             </div>
           ) : riasecReport ? (
             <>
+              {/* LLM Boundary Guardrail */}
+              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mb-4">
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  <strong>Interpretation Safety Note:</strong> LLM-generated content is strictly interpretive and never modifies calculated scores or classifications.
+                </p>
+              </div>
               <RIASECProfile riasecReport={riasecReport} />
               
               {/* RIASEC Radar Chart */}
@@ -440,7 +365,10 @@ function AdminStudentResult() {
                 )}
                 {!riasecError && (
                   <span className="block mt-2">
-                    This may occur if Section 5 (Career Interest) questions are not properly categorized with RIASEC codes (R, I, A, S, E, C), or if the test attempt doesn't have Section 5 answers.
+                    This may occur if RIASEC sections (5-10) questions are not properly categorized with RIASEC codes (R, I, A, S, E, C), or if the test attempt doesn't have answers for sections 5-10.
+                    <span className="block mt-2 text-xs italic">
+                      No answers → Returns 0% for display baseline (indicating insufficient response data). Invalid answer → Defaults to neutral value (3). Missing/skipped answer → Excluded from calculations.
+                    </span>
                   </span>
                 )}
               </p>
@@ -502,8 +430,11 @@ function AdminStudentResult() {
           )}
 
           {/* Potential Career Pathways - Before Counsellor Notes */}
-          {riasecReport && riasecReport.careerPathways && riasecReport.careerPathways.length > 0 && (
-            <RIASECCareerPathways careerPathways={riasecReport.careerPathways} />
+          {riasecReport && riasecReport.dimensions && riasecReport.dimensions.length > 0 && (
+            <RIASECCareerPathways 
+              careerPathways={riasecReport.careerPathways} 
+              dimensions={riasecReport.dimensions}
+            />
           )}
 
         {/* Test Attempts Timeline */}
@@ -623,17 +554,17 @@ function AdminStudentResult() {
                 className="w-full px-4 py-3 rounded-lg border border-purple-300 dark:border-purple-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800 min-h-[150px] resize-y"
               />
               <div className="mt-4 flex items-center justify-between">
-                {savingNote && (
+                {addNoteMutation.isLoading && (
                   <span className="text-sm text-slate-500 dark:text-slate-400">Saving...</span>
                 )}
                 <motion.button
                   onClick={handleSaveNote}
-                  disabled={savingNote || !noteText.trim()}
+                  disabled={addNoteMutation.isLoading || !noteText.trim()}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className="ml-auto px-6 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-medium shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {savingNote ? 'Saving...' : counsellorNote ? 'Update Notes' : 'Save Notes'}
+                  {addNoteMutation.isLoading ? 'Saving...' : counsellorNote ? 'Update Notes' : 'Save Notes'}
                 </motion.button>
               </div>
             </div>
@@ -684,3 +615,4 @@ function AdminStudentResult() {
 }
 
 export default AdminStudentResult;
+

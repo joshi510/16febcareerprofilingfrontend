@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { testAPI } from '../services/api';
 
@@ -22,15 +22,12 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
   // Declare currentQuestion early so it's available throughout the component
   const currentQuestion = questions[currentQuestionIndex];
 
-  // Debug logging for question loading
+  // Debug logging for question loading (disabled in production)
   useEffect(() => {
-    if (questions.length > 0) {
+    if (import.meta.env.DEV && questions.length > 0) {
       console.log('Questions array length:', questions.length);
       console.log('Current question index:', currentQuestionIndex);
       console.log('Current question:', currentQuestion);
-      console.log('Questions:', questions);
-    } else {
-      console.log('No questions loaded yet');
     }
   }, [questions, currentQuestionIndex, currentQuestion]);
 
@@ -159,7 +156,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
             onSectionComplete();
           }
         } else {
-          // All sections completed (Section 5 done), complete test and automatically show results
+          // All sections completed (Section 10 done), complete test and automatically show results
           try {
             const result = await testAPI.completeTest(attemptId);
             console.log('✅ Test completed successfully, redirecting to results...', result);
@@ -295,18 +292,31 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
   const handlePause = async () => {
     if (!currentSection || !attemptId) return;
     try {
+      // Preserve current time BEFORE calling backend
+      // This is critical - backend calculation might be wrong, so we preserve what we know is correct
+      const currentTimeBeforePause = timer.currentTime;
+      console.log('⏸️ Pausing section...', { currentTime: currentTimeBeforePause });
+      
       const response = await testAPI.pauseSection(attemptId, currentSection.id);
-      // Update timer with remaining_time_seconds from backend
-      if (response.remaining_time_seconds !== undefined) {
-        setTimer(prev => ({
-          ...prev,
-          isPaused: true,
-          currentTime: response.remaining_time_seconds,
-          totalTime: response.remaining_time_seconds
-        }));
-      } else {
-        setTimer(prev => ({ ...prev, isPaused: true }));
-      }
+      console.log('✅ Pause response:', response);
+      
+      // Use backend value ONLY if it's valid (> 0), otherwise preserve current time
+      // Backend calculation can be wrong if total_time_spent is incorrect
+      const remainingTime = (response.remaining_time_seconds !== undefined && response.remaining_time_seconds > 0)
+        ? response.remaining_time_seconds
+        : currentTimeBeforePause; // Always preserve the current time if backend returns invalid value
+      
+      console.log('⏰ Setting timer to paused:', { remainingTime, isPaused: true, backendValue: response.remaining_time_seconds });
+      
+      // Update timer state - preserve current time if backend value is invalid
+      setTimer({
+        totalTime: remainingTime,
+        isPaused: true,
+        currentTime: remainingTime
+      });
+      
+      // Don't sync with backend immediately - it might override with wrong value
+      // The timer is paused, so it won't count down anyway
     } catch (err) {
       console.error('Failed to pause section:', err);
       setError(err.message || 'Failed to pause');
@@ -316,20 +326,56 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
   const handleResume = async () => {
     if (!currentSection || !attemptId) return;
     try {
-      const response = await testAPI.resumeSection(attemptId, currentSection.id);
-      // Update timer with remaining_time_seconds from backend
-      if (response.remaining_time_seconds !== undefined) {
-        setTimer(prev => ({
-          ...prev,
-          isPaused: false,
-          currentTime: response.remaining_time_seconds,
-          totalTime: response.remaining_time_seconds
-        }));
-      } else {
-        setTimer(prev => ({ ...prev, isPaused: false }));
-        // Sync timer from backend after resume
-        updateTimer();
+      // Preserve current time BEFORE calling backend
+      // Backend might return wrong values (0 or negative), so we preserve what we know is correct
+      const currentTimeBeforeResume = timer.currentTime;
+      console.log('🔄 Resuming section...', { currentTime: currentTimeBeforeResume, isPaused: timer.isPaused });
+      
+      // Clear any existing interval to ensure clean restart
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        setTimerInterval(null);
       }
+      
+      // Call resume API
+      const response = await testAPI.resumeSection(attemptId, currentSection.id);
+      console.log('✅ Resume response:', response);
+      
+      // Always fetch remaining time from backend progress API after resume
+      const progress = await testAPI.getTestProgress(attemptId);
+      let remainingTime = null;
+      
+      if (progress && progress.current_section && progress.current_section.id === currentSection.id) {
+        remainingTime = progress.remaining_time_seconds;
+        console.log('📊 Progress remaining_time_seconds:', remainingTime);
+      }
+      
+      // Use backend value ONLY if it's valid (> 0)
+      // If backend returns 0 or negative, it's wrong - use preserved current time
+      if (remainingTime === null || remainingTime === undefined || remainingTime <= 0) {
+        // Backend value is invalid, try response
+        if (response.remaining_time_seconds !== undefined && response.remaining_time_seconds > 0) {
+          remainingTime = response.remaining_time_seconds;
+          console.log('📊 Using response remaining_time_seconds:', remainingTime);
+        } else {
+          // Both backend and response are invalid - use preserved current time
+          remainingTime = currentTimeBeforeResume > 0 ? currentTimeBeforeResume : 420;
+          console.log('⚠️ Backend returned invalid time, using preserved current time:', remainingTime);
+        }
+      }
+      
+      console.log('⏰ Setting timer to resume:', { remainingTime, isPaused: false });
+      
+      // Force resume by setting isPaused to false and updating time
+      // This will trigger the useEffect to restart the timer interval
+      setTimer({
+        totalTime: remainingTime,
+        isPaused: false, // Force resume - this triggers the timer to restart
+        currentTime: remainingTime
+      });
+      
+      // Don't sync with backend after resume - it might return wrong values (0)
+      // The timer will count down from the preserved value which is correct
     } catch (err) {
       console.error('Failed to resume section:', err);
       setError(err.message || 'Failed to resume');
@@ -369,17 +415,26 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
       // Restore answers from backend if section is in progress
       try {
         const progress = await testAPI.getTestProgress(attemptId);
-        if (progress && progress.answers) {
-          setAnswers(progress.answers);
+        if (progress && progress.answers && Object.keys(progress.answers).length > 0) {
+          // Only restore if there are actual saved answers (section was in progress)
+          // Convert all answer keys to numbers for consistency
+          const normalizedAnswers = {};
+          Object.keys(progress.answers).forEach(key => {
+            normalizedAnswers[Number(key)] = progress.answers[key];
+          });
+          setAnswers(normalizedAnswers);
           setCurrentQuestionIndex(progress.current_question_index || 0);
         } else {
+          // New section - clear all answers and reset focus
           setCurrentQuestionIndex(0);
           setAnswers({});
+          setFocusedOptionIndex(-1); // No option focused by default
         }
       } catch (progressErr) {
         console.error('Failed to restore answers from backend:', progressErr);
         setCurrentQuestionIndex(0);
         setAnswers({});
+        setFocusedOptionIndex(-1); // No option focused by default
       }
       
       setTimeUp(false);
@@ -564,12 +619,16 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
       }
       
       // Parse string format: "A) Strongly Disagree, B) Disagree, C) Neutral, D) Agree, E) Strongly Agree"
+      // OR pipe-separated: "A) 24|B) 32|C) 28|D) 30"
       const options = [];
       
-      // Split by comma, but be smart about it - look for pattern ", A)", ", B)", etc.
+      // Check if it's pipe-separated (|) or comma-separated (,)
+      const separator = trimmed.includes('|') ? '|' : ',';
+      
+      // Split by separator, but be smart about it - look for pattern ", A)", ", B)", etc.
       // This handles cases where option text might contain commas
       // Use a more robust regex that matches "A) Text" or "A. Text" patterns
-      const parts = trimmed.split(/,\s*(?=[A-E][\)\.])/);
+      const parts = trimmed.split(new RegExp(`${separator}\\s*(?=[A-E][\\)\\.])`));
       
       // Parse each part with pattern: ^([A-E])[\)\.]\s*(.+)$
       const optionPattern = /^([A-E])[\)\.]\s*(.+)$/i;
@@ -590,8 +649,8 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
       
       // If no options were parsed, try alternative parsing method
       if (options.length === 0) {
-        // Try splitting by comma and looking for letter patterns
-        const altParts = trimmed.split(',').map(p => p.trim());
+        // Try splitting by separator and looking for letter patterns
+        const altParts = trimmed.split(separator).map(p => p.trim());
         for (const part of altParts) {
           const altMatch = part.match(/^([A-E])[\)\.]\s*(.+)$/i);
           if (altMatch) {
@@ -654,6 +713,26 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
   // ============================================================================
   // KEYBOARD HANDLER - Must be after submitSection declaration
   // ============================================================================
+
+  // Navigation handlers - memoized to prevent re-renders
+  const handlePrevious = useCallback(() => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(currentQuestionIndex - 1);
+      setFocusedOptionIndex(-1);
+      setError('');
+    }
+  }, [currentQuestionIndex]);
+
+  const handleNext = useCallback(() => {
+    if (!currentQuestion) return;
+    if (!answers[currentQuestion.question_id]) {
+      setError('Please select an answer before moving to the next question');
+      return;
+    }
+    setCurrentQuestionIndex(currentQuestionIndex + 1);
+    setFocusedOptionIndex(-1);
+    setError('');
+  }, [currentQuestion, answers, currentQuestionIndex]);
 
   // Handle keyboard navigation
   const handleKeyDown = useCallback((e) => {
@@ -778,7 +857,14 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
               console.log('🔄 Restoring section:', restoredSection.name);
               setCurrentSection(restoredSection);
               setCurrentQuestionIndex(progress.current_question_index || 0);
-              setAnswers(progress.answers || {});
+              // Normalize answer keys to numbers for consistency
+              const restoredAnswers = progress.answers || {};
+              const normalizedAnswers = {};
+              Object.keys(restoredAnswers).forEach(key => {
+                normalizedAnswers[Number(key)] = restoredAnswers[key];
+              });
+              setAnswers(normalizedAnswers);
+              setFocusedOptionIndex(-1); // Reset focus when restoring
               
               // Restore timer from backend - CRITICAL: Use backend value
               const remainingTime = progress.remaining_time_seconds || 420;
@@ -917,12 +1003,12 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
   return (
     <div className="h-full flex flex-col overflow-hidden max-w-6xl mx-auto w-full">
       {/* Section Header with Timer - Fixed at top */}
-      <div className="flex-shrink-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg p-4 mb-3 border border-slate-200 dark:border-slate-700 safe-area-top">
-        <div className="flex items-center justify-between mb-3">
+      <div className="flex-shrink-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg p-3 mb-2 border border-slate-200 dark:border-slate-700 safe-area-top">
+        <div className="flex items-center justify-between mb-2">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <span className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400">
-                Step {currentSection.order_index} of {sections.length || 5}
+                Step {currentSection.order_index} of {sections.length || 10}
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
@@ -934,33 +1020,38 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
               </p>
             )}
           </div>
-          <div className="text-right">
-            <div className={`text-xl sm:text-2xl font-mono font-bold ${timeUp ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
-              {timeUp ? '00:00' : formatTime(getRemainingTime())}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {timeUp ? 'Time Up!' : 'Remaining'}
-            </div>
-            <div className="flex gap-2 mt-1.5">
-              {timeUp ? (
-                <div className="px-2.5 py-1 text-xs bg-red-600 text-white rounded-lg">
-                  Submitting...
-                </div>
-              ) : timer.isPaused ? (
+          <div className="flex items-start gap-3">
+            {/* Pause/Resume Button */}
+            {!timeUp && (
+              timer.isPaused ? (
                 <button
                   onClick={handleResume}
-                  className="px-2.5 py-1 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 active:scale-95 transition-all shadow-sm mt-1"
                 >
                   Resume
                 </button>
               ) : (
                 <button
                   onClick={handlePause}
-                  className="px-2.5 py-1 text-xs bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
+                  className="px-3 py-1.5 text-xs font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 active:scale-95 transition-all shadow-sm mt-1"
                 >
                   Pause
                 </button>
-              )}
+              )
+            )}
+            {timeUp && (
+              <div className="px-3 py-1.5 text-xs font-medium bg-red-600 text-white rounded-lg shadow-sm mt-1">
+                Submitting...
+              </div>
+            )}
+            {/* Clock Display */}
+            <div className="flex flex-col items-end">
+              <div className={`text-xl sm:text-2xl font-mono font-bold ${timeUp ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                {timeUp ? '00:00' : formatTime(getRemainingTime())}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {timeUp ? 'Time Up!' : 'Remaining'}
+              </div>
             </div>
           </div>
         </div>
@@ -970,7 +1061,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
           {sections.map((section, idx) => (
             <div
               key={section.id}
-              className={`flex-1 h-1.5 rounded ${
+              className={`flex-1 h-1 rounded ${
                 section.id === currentSection.id
                   ? 'bg-blue-600'
                   : section.status === 'COMPLETED'
@@ -984,7 +1075,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
       </div>
 
       {error && (
-        <div className="flex-shrink-0 mb-3 p-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-xs sm:text-sm">
+        <div className="flex-shrink-0 mb-2 p-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-xs sm:text-sm">
           {error}
         </div>
       )}
@@ -1010,35 +1101,37 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
             key={currentQuestion.question_id}
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="bg-white dark:bg-slate-800 rounded-xl shadow-lg p-4 sm:p-5 border border-slate-200 dark:border-slate-700 flex flex-col h-full"
+            className="bg-white dark:bg-slate-800 rounded-xl shadow-lg p-3 sm:p-4 border border-slate-200 dark:border-slate-700 flex flex-col"
           >
             {/* Question Progress */}
-            <div className="mb-4 flex-shrink-0">
+            <div className="mb-2.5 flex-shrink-0">
               <div className="flex justify-between text-xs sm:text-sm text-slate-600 dark:text-slate-400 mb-1.5">
                 <span>Question {currentQuestionIndex + 1} of {questions.length}</span>
                 <span>{Math.round(progress)}%</span>
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5">
+              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1">
                 <div
-                  className="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
+                  className="bg-blue-600 h-1 rounded-full transition-all duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
             </div>
 
             {/* Question */}
-            <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4 flex-shrink-0">
+            <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3 flex-shrink-0 leading-relaxed">
               {currentQuestion.question_text}
             </h3>
 
-            {/* Options - Scrollable if needed */}
-            <div className="flex-1 overflow-y-auto space-y-2 mb-4" role="radiogroup" aria-label="Answer options">
+            {/* Options - All visible, no internal scrolling */}
+            <div className="space-y-2 mb-2.5" role="radiogroup" aria-label="Answer options">
               {(() => {
                 const availableOptions = getAvailableOptions();
                 if (availableOptions.length > 0) {
                   return availableOptions.map((option, idx) => {
                 const optionKey = option.key || option.value;
-                const isSelected = answers[currentQuestion.question_id] === optionKey;
+                // Ensure consistent type comparison (both as numbers)
+                const questionId = Number(currentQuestion.question_id);
+                const isSelected = answers[questionId] === optionKey;
                 const isFocused = focusedOptionIndex === idx;
 
                 return (
@@ -1047,7 +1140,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
                     ref={el => optionRefs.current[idx] = el}
                     onClick={() => {
                       if (!timeUp) {
-                        handleAnswer(currentQuestion.question_id, option.key || option.value);
+                        handleAnswer(questionId, option.key || option.value);
                         setFocusedOptionIndex(idx);
                       }
                     }}
@@ -1056,7 +1149,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
                     aria-checked={isSelected}
                     tabIndex={timeUp ? -1 : (isFocused ? 0 : (focusedOptionIndex === -1 && idx === 0 ? 0 : -1))} // First option is tabbable if none focused
                     disabled={timeUp}
-                    className={`w-full text-left p-3 rounded-lg border-2 transition-all outline-none ${
+                    className={`w-full text-left py-2.5 px-3 rounded-lg border-2 transition-all outline-none ${
                       timeUp
                         ? 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 cursor-not-allowed opacity-60'
                         : isSelected
@@ -1066,7 +1159,7 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
                         : 'border-slate-200 dark:border-slate-700 hover:border-blue-300'
                     } ${!timeUp ? 'focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800 focus:border-blue-500' : ''}`}
                   >
-                    <span className="font-medium text-sm sm:text-base text-slate-900 dark:text-slate-100">
+                    <span className="font-medium text-sm sm:text-base text-slate-900 dark:text-slate-100 leading-relaxed">
                       {(option.key || option.value || '').toUpperCase()}. {String(option.label || option.text || '').trim()}
                     </span>
                   </button>
@@ -1087,53 +1180,41 @@ function SectionTestFlow({ attemptId, initialSection, onSectionComplete, onCompl
       </div>
 
       {/* Navigation Footer - Fixed at bottom */}
-      {questions.length > 0 && (
-        <div className="flex-shrink-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg p-4 mt-3 border border-slate-200 dark:border-slate-700 z-10 safe-area-bottom">
-          {console.log('Rendering navigation footer. Questions:', questions.length, 'Current index:', currentQuestionIndex)}
+      {(() => {
+        const isLastQuestion = currentQuestionIndex >= questions.length - 1;
+        const canSubmit = Object.keys(answers).length === questions.length;
+
+        return questions.length > 0 ? (
+        <div className="flex-shrink-0 bg-white dark:bg-slate-800 rounded-xl shadow-lg p-3 mt-2 border border-slate-200 dark:border-slate-700 z-10 safe-area-bottom">
           <div className="flex justify-between">
             <button
-              onClick={() => {
-                if (currentQuestionIndex > 0) {
-                  setCurrentQuestionIndex(currentQuestionIndex - 1);
-                  setFocusedOptionIndex(-1); // Reset focus so no option appears selected
-                  setError('');
-                }
-              }}
+                onClick={handlePrevious}
               disabled={currentQuestionIndex === 0 || !currentQuestion}
-              className="px-5 py-2 text-sm bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
+              className="px-4 py-1.5 text-sm bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
             >
               Previous
             </button>
-            {currentQuestionIndex < questions.length - 1 ? (
+              {!isLastQuestion ? (
               <button
-                onClick={() => {
-                  if (!currentQuestion) return;
-                  // Prevent moving to next question without selecting an option
-                  if (!answers[currentQuestion.question_id]) {
-                    setError('Please select an answer before moving to the next question');
-                    return;
-                  }
-                  setCurrentQuestionIndex(currentQuestionIndex + 1);
-                  setFocusedOptionIndex(-1); // Reset focus so no option appears selected
-                  setError('');
-                }}
+                  onClick={handleNext}
                 disabled={!currentQuestion}
-                className="px-5 py-2 text-sm bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
+                className="px-4 py-1.5 text-sm bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
               >
                 Next
               </button>
             ) : (
               <button
                 onClick={submitSection}
-                disabled={loading || !currentQuestion || Object.keys(answers).length !== questions.length}
-                className="px-5 py-2 text-sm bg-green-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800 disabled:focus:ring-0"
+                  disabled={loading || !currentQuestion || !canSubmit}
+                className="px-4 py-1.5 text-sm bg-green-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800 disabled:focus:ring-0"
               >
                 {loading ? 'Submitting...' : 'Submit Section'}
               </button>
             )}
           </div>
         </div>
-      )}
+        ) : null;
+      })()}
     </div>
   );
 }

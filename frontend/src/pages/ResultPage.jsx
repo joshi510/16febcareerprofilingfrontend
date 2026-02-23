@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { testAPI, counsellorAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import ResultHeader from '../components/ResultHeader';
 import ScoreSummary from '../components/ScoreSummary';
 import ReadinessStatus from '../components/ReadinessStatus';
@@ -84,6 +85,11 @@ function ResultPage() {
         throw new Error(`Invalid score value: ${data.overall_percentage}. Must be between 0-100.`);
       }
       
+      console.log('📱 Interpretation data received:', {
+        has_student_contact: !!data.student_contact_number,
+        student_contact_number: data.student_contact_number,
+        all_keys: Object.keys(data)
+      });
       setInterpretation(data);
       setLoading(false); // Show page immediately with interpretation
       
@@ -118,9 +124,9 @@ function ResultPage() {
             setRiasecError(e.message || 'Failed to load RIASEC report');
             // Check if it's a 400 error (scoring error) vs 500 (report generation error)
             if (e.message && e.message.includes('No answers found')) {
-              console.error('⚠️ Test attempt has no Section 5 answers');
+              console.error('⚠️ Test attempt has no RIASEC section answers (sections 5-10)');
             } else if (e.message && e.message.includes('not properly categorized')) {
-              console.error('⚠️ Section 5 questions missing RIASEC categories');
+              console.error('⚠️ RIASEC section questions missing categories');
             } else {
               console.error('⚠️ Unknown error loading RIASEC report');
             }
@@ -238,9 +244,9 @@ function ResultPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-colors duration-300 pb-20 sm:pb-6 overflow-x-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-colors duration-300 flex flex-col overflow-x-hidden">
       <Navbar />
-      <div className="max-w-7xl mx-auto py-4 sm:py-6 lg:py-12 px-4 sm:px-6 lg:px-8 overflow-x-hidden">
+      <div className="flex-1 max-w-7xl mx-auto w-full py-4 sm:py-6 lg:py-12 px-4 sm:px-6 lg:px-8 overflow-x-hidden">
         {/* Result Header */}
         <ResultHeader
           user={user}
@@ -361,7 +367,10 @@ function ResultPage() {
                 )}
                 {!riasecError && (
                   <span className="block mt-2">
-                    This may occur if Section 5 (Career Interest) questions are not properly categorized with RIASEC codes (R, I, A, S, E, C), or if the test attempt doesn't have Section 5 answers.
+                    This may occur if RIASEC sections (5-10) questions are not properly categorized with RIASEC codes (R, I, A, S, E, C), or if the test attempt doesn't have answers for sections 5-10.
+                    <span className="block mt-2 text-xs italic">
+                      No answers → Returns 0% for display baseline (indicating insufficient response data). Invalid answer → Defaults to neutral value (3). Missing/skipped answer → Excluded from calculations.
+                    </span>
                   </span>
                 )}
               </p>
@@ -417,8 +426,11 @@ function ResultPage() {
           )}
 
           {/* Potential Career Pathways - Before Counsellor Notes */}
-          {riasecReport && riasecReport.careerPathways && riasecReport.careerPathways.length > 0 && (
-            <RIASECCareerPathways careerPathways={riasecReport.careerPathways} />
+          {riasecReport && riasecReport.dimensions && riasecReport.dimensions.length > 0 && (
+            <RIASECCareerPathways 
+              careerPathways={riasecReport.careerPathways} 
+              dimensions={riasecReport.dimensions}
+            />
           )}
 
           {/* Counsellor Notes */}
@@ -596,6 +608,7 @@ function ResultPage() {
         type={toastState.type}
         onClose={closeToast}
       />
+      <Footer />
     </div>
   );
 }

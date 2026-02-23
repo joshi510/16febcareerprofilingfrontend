@@ -10,6 +10,7 @@ import RIASECCareerPathways from '../../components/RIASECCareerPathways';
 import RIASECDimensionCard from '../../components/RIASECDimensionCard';
 import { generatePDF } from '../../utils/pdfGenerator';
 import ResultPDF from '../../components/ResultPDF';
+import Footer from '../../components/Footer';
 
 // Stat Card Component
 const StatCard = ({ icon, title, value, subtitle, gradient, delay = 0 }) => (
@@ -374,8 +375,11 @@ const InterpretationModal = ({ isOpen, onClose, student, attemptId, testStatus }
                     )}
                     
                     {/* RIASEC Career Pathways */}
-                    {riasecReport.careerPathways && riasecReport.careerPathways.length > 0 && (
-                      <RIASECCareerPathways careerPathways={riasecReport.careerPathways} />
+                    {riasecReport && riasecReport.dimensions && riasecReport.dimensions.length > 0 && (
+                      <RIASECCareerPathways 
+                        careerPathways={riasecReport.careerPathways} 
+                        dimensions={riasecReport.dimensions}
+                      />
                     )}
                     
                     {/* RIASEC Dimensions - Individual Cards */}
@@ -779,9 +783,31 @@ function CounsellorDashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-20">
             <div className="flex items-center gap-3 sm:gap-4">
-              <h2 className="text-base sm:text-lg lg:text-xl font-semibold text-slate-900 dark:text-slate-100">
-                Counsellor Dashboard
-              </h2>
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                className="flex items-center justify-center flex-shrink-0"
+              >
+                <img 
+                  src="/images/tops-logo.png" 
+                  alt="TOPS TECHNOLOGIES Logo" 
+                  className="h-8 sm:h-10 w-auto max-w-[150px] sm:max-w-[200px]"
+                  style={{ objectFit: 'contain' }}
+                  onError={(e) => {
+                    // Fallback if image doesn't exist
+                    e.target.style.display = 'none';
+                    if (e.target.nextSibling) {
+                      e.target.nextSibling.style.display = 'flex';
+                    }
+                  }}
+                />
+                <div style={{ display: 'none' }} className="flex items-center gap-2.5 flex-shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                    <span className="text-white font-bold text-sm">CP</span>
+                  </div>
+                  <span className="text-slate-900 dark:text-slate-100 font-semibold text-sm">Career Profiling</span>
+                </div>
+              </motion.div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
               {/* Theme Toggle */}
@@ -818,6 +844,7 @@ function CounsellorDashboard() {
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
+                      onClick={(e) => e.stopPropagation()}
                       className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 overflow-hidden z-50"
                     >
                       <div className="p-3 border-b border-slate-200 dark:border-slate-700">
@@ -827,8 +854,12 @@ function CounsellorDashboard() {
                         <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
                       </div>
                       <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleLogout();
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors touch-manipulation cursor-pointer relative z-50"
+                        type="button"
                       >
                         <IconLogout className="w-4 h-4" />
                         Logout
@@ -1202,6 +1233,7 @@ function CounsellorDashboard() {
         attemptId={selectedStudent?.test_attempt_id}
         testStatus={selectedStudent?.test_status || (selectedStudent?.has_completed_test ? 'COMPLETED' : 'IN_PROGRESS')}
       />
+      <Footer />
     </div>
   );
 }

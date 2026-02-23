@@ -82,7 +82,12 @@ function Analytics() {
         { section_number: 2, section_name: 'Aptitude Test', score: 58 },
         { section_number: 3, section_name: 'Study Habits', score: 72 },
         { section_number: 4, section_name: 'Learning Style', score: 68 },
-        { section_number: 5, section_name: 'Career Interest', score: 61 }
+        { section_number: 5, section_name: 'Realistic', score: 61 },
+        { section_number: 6, section_name: 'Investigative', score: 58 },
+        { section_number: 7, section_name: 'Artistic', score: 64 },
+        { section_number: 8, section_name: 'Social', score: 70 },
+        { section_number: 9, section_name: 'Enterprising', score: 55 },
+        { section_number: 10, section_name: 'Conventional', score: 62 }
       ]);
     } catch (err) {
       setError(err.message || 'Failed to load analytics');

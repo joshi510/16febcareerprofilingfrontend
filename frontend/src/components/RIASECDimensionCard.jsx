@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { Wrench, FlaskConical, Palette, Users, Megaphone, Folder, TrendingUp, Minus, TrendingDown } from 'lucide-react';
 
 function RIASECDimensionCard({ dimension }) {
   if (!dimension) return null;
@@ -12,7 +13,7 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-orange-700 dark:text-orange-300',
         badge: 'bg-orange-500',
         progress: 'bg-orange-500',
-        icon: '🔧'
+        Icon: Wrench
       },
       I: {
         bg: 'bg-blue-50 dark:bg-blue-900/20',
@@ -20,7 +21,7 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-blue-700 dark:text-blue-300',
         badge: 'bg-blue-500',
         progress: 'bg-blue-500',
-        icon: '🔬'
+        Icon: FlaskConical
       },
       A: {
         bg: 'bg-purple-50 dark:bg-purple-900/20',
@@ -28,7 +29,7 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-purple-700 dark:text-purple-300',
         badge: 'bg-purple-500',
         progress: 'bg-purple-500',
-        icon: '🎨'
+        Icon: Palette
       },
       S: {
         bg: 'bg-green-50 dark:bg-green-900/20',
@@ -36,7 +37,7 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-green-700 dark:text-green-300',
         badge: 'bg-green-500',
         progress: 'bg-green-500',
-        icon: '👥'
+        Icon: Users
       },
       E: {
         bg: 'bg-red-50 dark:bg-red-900/20',
@@ -44,7 +45,7 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-red-700 dark:text-red-300',
         badge: 'bg-red-500',
         progress: 'bg-red-500',
-        icon: '📢'
+        Icon: Megaphone
       },
       C: {
         bg: 'bg-slate-50 dark:bg-slate-800',
@@ -52,25 +53,43 @@ function RIASECDimensionCard({ dimension }) {
         text: 'text-slate-700 dark:text-slate-300',
         badge: 'bg-slate-500',
         progress: 'bg-slate-500',
-        icon: '📁'
+        Icon: Folder
       }
     };
     return colors[code] || colors.C;
   };
 
+  // Deterministic match level calculation based on score
+  const calculateMatchLevel = (score) => {
+    if (score >= 30) return 'HIGH MATCH';
+    if (score >= 15) return 'MODERATE MATCH';
+    return 'LOW MATCH';
+  };
+
   const getMatchLevelColor = (matchLevel) => {
     if (matchLevel === 'HIGH MATCH') {
-      return 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700';
+      return {
+        classes: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700',
+        Icon: TrendingUp
+      };
     } else if (matchLevel === 'MODERATE MATCH') {
-      return 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700';
+      return {
+        classes: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700',
+        Icon: Minus
+      };
     } else {
-      return 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600';
+      return {
+        classes: 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600',
+        Icon: TrendingDown
+      };
     }
   };
 
   const colors = getDimensionColor(dimension.code);
   const score = Math.round(dimension.score || 0);
-  const matchLevelColor = getMatchLevelColor(dimension.matchLevel);
+  const matchLevel = dimension.matchLevel || calculateMatchLevel(score);
+  const matchLevelConfig = getMatchLevelColor(matchLevel);
+  const MatchIcon = matchLevelConfig.Icon;
 
   return (
     <motion.div
@@ -81,7 +100,7 @@ function RIASECDimensionCard({ dimension }) {
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
-          <span className="text-3xl">{colors.icon}</span>
+          <colors.Icon className="w-8 h-8 text-slate-700 dark:text-slate-300 flex-shrink-0" />
           <div>
             <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
               {dimension.title}
@@ -94,10 +113,18 @@ function RIASECDimensionCard({ dimension }) {
           </div>
         </div>
         <div className="text-right">
-          <div className={`inline-block px-3 py-1 rounded-lg border text-sm font-semibold ${matchLevelColor}`}>
-            {dimension.matchLevel || 'MODERATE MATCH'}
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-sm font-semibold ${matchLevelConfig.classes}`}>
+            <MatchIcon className="w-3.5 h-3.5" />
+            {matchLevel}
           </div>
         </div>
+      </div>
+
+      {/* Match Threshold Rationale */}
+      <div className="mb-3 -mt-2">
+        <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+          Rationale: Thresholds are intentionally calibrated for relative preference detection rather than psychometric percentile ranking. Scores reflect directional tendencies, not clinical intensity.
+        </p>
       </div>
 
       {/* Tagline and Score */}
@@ -110,6 +137,10 @@ function RIASECDimensionCard({ dimension }) {
             {score}%
           </span>
         </div>
+        {/* Normalization Explanation */}
+        <p className="text-xs text-slate-500 dark:text-slate-400 italic mb-2">
+          Normalization Logic: The Likert scale (1–5) is linearly normalized to a 0–100 range using min-max scaling: Normalized Score = (value - minimum) / (maximum - minimum)
+        </p>
         {/* Progress Bar */}
         <div className="relative w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
           <motion.div
@@ -127,9 +158,20 @@ function RIASECDimensionCard({ dimension }) {
           <h4 className={`text-sm font-bold uppercase mb-2 ${colors.text}`}>
             PERSONALIZED ANALYSIS
           </h4>
-          <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+          {typeof dimension.personalizedAnalysis === 'string' && dimension.personalizedAnalysis.includes('•') ? (
+            <ul className="space-y-1">
+              {dimension.personalizedAnalysis.split('•').filter(item => item.trim()).map((item, index) => (
+                <li key={index} className="text-slate-700 dark:text-slate-300 text-sm flex items-start gap-2">
+                  <span className="text-blue-500 mt-0.5 flex-shrink-0">•</span>
+                  <span>{item.trim()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-slate-700 dark:text-slate-300 text-sm leading-relaxed">
             {dimension.personalizedAnalysis}
           </p>
+          )}
         </div>
       )}
 
@@ -144,7 +186,7 @@ function RIASECDimensionCard({ dimension }) {
             <ul className="space-y-1">
               {dimension.coreStrengths.map((strength, index) => (
                 <li key={index} className="text-slate-700 dark:text-slate-300 text-sm flex items-start gap-2">
-                  <span className="text-green-500 mt-1">•</span>
+                  <span className="text-green-500 mt-0.5 flex-shrink-0">•</span>
                   <span>{strength}</span>
                 </li>
               ))}
@@ -152,17 +194,17 @@ function RIASECDimensionCard({ dimension }) {
           </div>
         )}
 
-        {/* Potential Challenges */}
-        {dimension.potentialChallenges && dimension.potentialChallenges.length > 0 && (
+        {/* Growth Areas */}
+        {dimension.growthAreas && dimension.growthAreas.length > 0 && (
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">
-              Potential Challenges
+              Growth Areas
             </h4>
             <ul className="space-y-1">
-              {dimension.potentialChallenges.map((challenge, index) => (
+              {dimension.growthAreas.map((area, index) => (
                 <li key={index} className="text-slate-700 dark:text-slate-300 text-sm flex items-start gap-2">
-                  <span className="text-amber-500 mt-1">•</span>
-                  <span>{challenge}</span>
+                  <span className="text-amber-500 mt-0.5 flex-shrink-0">•</span>
+                  <span>{area}</span>
                 </li>
               ))}
             </ul>
@@ -176,9 +218,20 @@ function RIASECDimensionCard({ dimension }) {
           <h4 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">
             Work-Style Preferences
           </h4>
+          {typeof dimension.workStylePreferences === 'string' && dimension.workStylePreferences.includes('•') ? (
+            <ul className="space-y-1">
+              {dimension.workStylePreferences.split('•').filter(item => item.trim()).map((item, index) => (
+                <li key={index} className="text-slate-700 dark:text-slate-300 text-sm flex items-start gap-2">
+                  <span className="text-blue-500 mt-0.5 flex-shrink-0">•</span>
+                  <span>{item.trim()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <p className="text-slate-700 dark:text-slate-300 text-sm">
             {dimension.workStylePreferences}
           </p>
+          )}
         </div>
       )}
     </motion.div>

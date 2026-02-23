@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { testAPI } from '../../services/api';
 import Navbar from '../../components/Navbar';
+import Footer from '../../components/Footer';
 import Loading from '../../components/Loading';
 import Error from '../../components/Error';
 import SectionTestFlow from '../../components/SectionTestFlow';
@@ -462,6 +463,7 @@ function StudentDashboard() {
           </div>
         </motion.div>
       </div>
+      <Footer />
     </div>
   );
 }

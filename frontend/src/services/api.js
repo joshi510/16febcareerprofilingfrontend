@@ -129,6 +129,18 @@ export const adminAPI = {
     const cleanResultId = String(resultId).trim().split(':')[0].split('/')[0].split(' ')[0];
     return apiRequest(`/admin/students/${cleanStudentId}/result/${cleanResultId}`);
   },
+  getStudentResultFull: (studentId, resultId) => {
+    // Clean both IDs to remove any colons or invalid characters
+    // This is the optimized endpoint that returns all data in one request
+    const cleanStudentId = String(studentId).trim().split(':')[0].split('/')[0].split(' ')[0];
+    const cleanResultId = String(resultId).trim().split(':')[0].split('/')[0].split(' ')[0];
+    return apiRequest(`/admin/students/${cleanStudentId}/result/${cleanResultId}/full`);
+  },
+  getStudentTestAttempts: (studentId) => {
+    // Clean studentId to remove any colons or invalid characters
+    const cleanStudentId = String(studentId).trim().split(':')[0].split('/')[0].split(' ')[0];
+    return apiRequest(`/admin/students/${cleanStudentId}/test-attempts`);
+  },
   addCounsellorNote: (studentId, testAttemptId, notes) => apiRequest(`/admin/students/${studentId}/counsellor-note`, {
     method: 'POST',
     body: JSON.stringify({
@@ -291,6 +303,10 @@ export const counsellorAPI = {
     console.log('🔵 Counsellor API Request URL:', url);
     return apiRequest(url);
   }
+};
+
+export const careerPathwaysAPI = {
+  getCareerPathways: () => apiRequest('/career-pathways')
 };
 
 export default apiRequest;
